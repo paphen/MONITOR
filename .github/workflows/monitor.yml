@@ -1,0 +1,53 @@
+name: Monitor de Códigos Google
+
+on:
+  schedule:
+    - cron: '0 * * * *'  # Cada hora
+  workflow_dispatch:     # Permite ejecutar manualmente
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Configurar Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      
+      - name: Ejecutar monitor
+        env:
+          SITIO: ${{ secrets.SITIO }}
+          CODIGOS_JSON: ${{ secrets.CODIGOS_JSON }}
+          WEBHOOK_SLACK: ${{ secrets.WEBHOOK_SLACK }}
+          WEBHOOK_DISCORD: ${{ secrets.WEBHOOK_DISCORD }}
+        run: |
+          python3 << 'EOF'
+          import os
+          import json
+          from monitor import GoogleCodeMonitor
+          
+          sitio = os.getenv('SITIO', '')
+          codigos_json = os.getenv('CODIGOS_JSON', '{}')
+          webhook_slack = os.getenv('WEBHOOK_SLACK', '')
+          webhook_discord = os.getenv('WEBHOOK_DISCORD', '')
+          
+          try:
+              codigos = json.loads(codigos_json)
+              notificaciones = {}
+              
+              if webhook_slack:
+                  notificaciones['slack'] = webhook_slack
+              if webhook_discord:
+                  notificaciones['discord'] = webhook_discord
+              
+              monitor = GoogleCodeMonitor()
+              resultado = monitor.procesar_verificacion(sitio, codigos, notificaciones)
+              print(json.dumps(resultado, indent=2))
+          except Exception as e:
+              print(f"Error: {e}")
+          EOF
